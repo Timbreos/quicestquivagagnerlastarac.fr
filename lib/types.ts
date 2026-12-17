@@ -220,6 +220,7 @@ export type Database = {
         Args: { p_season_id: string; p_phase: number; p_items: Json };
         Returns: string;
       };
+      reopen_ranking: { Args: { p_season_id: string; p_phase: number }; Returns: string };
       set_note: {
         Args: { p_season_id: string; p_phase: number; p_contestant_id: string; p_comment: string };
         Returns: undefined;
