@@ -49,7 +49,7 @@ export default function ReglesPage() {
     },
     {
       q: "La phase 2 ?",
-      a: `Quand il ne reste que ${t} élèves, tu reclasses ces ${t}-là. Cette phase rapporte moitié moins et s'ajoute à ta phase 1, qui continue de marquer sur ses places. Elle compte dès la sortie n°${t}.`,
+      a: `Quand il ne reste que ${t} élèves, tu reclasses ces ${t}-là. Cette phase rapporte moitié moins et s'ajoute à ta phase 1, qui continue de marquer sur ses places. Elle compte dès la sortie n°${t}. Tant que la phase 2 est ouverte et qu'aucun de ces ${t} n'est sorti, tu peux reprendre ton classement validé pour le modifier, puis le revalider.`,
     },
     {
       q: "Abandon, exclusion, repêchage ?",

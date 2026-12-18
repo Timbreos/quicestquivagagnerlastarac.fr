@@ -34,6 +34,10 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
   const opened = Boolean(phase === 1 ? season?.p1_opens_at : season?.p2_opens_at);
   const submitted = Boolean(ranking?.submitted_at);
   const editable = open && !submitted;
+  // Phase 2 : un classement validé se reprend tant que la phase est ouverte
+  // et qu'aucun des derniers élèves n'est encore sorti.
+  const canReopen =
+    phase === 2 && open && submitted && !store.eliminations.some((e) => e.exit_place <= (season?.phase2_threshold ?? 0));
   const rosterComplete = phase === 2 || Boolean(season?.roster_complete_at);
   const byId = useMemo(() => new Map(store.contestants.map((c) => [c.id, c])), [store.contestants]);
 
@@ -45,6 +49,8 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmReopen, setConfirmReopen] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const dirty = useRef(false);
   const pendingSave = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -150,6 +156,21 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
     await store.refresh();
   }
 
+  async function doReopen() {
+    if (!season) return;
+    setReopening(true);
+    setSubmitError(null);
+    const { error } = await supabase().rpc("reopen_ranking", { p_season_id: season.id, p_phase: phase });
+    setReopening(false);
+    setConfirmReopen(false);
+    if (error) {
+      setSubmitError(error.message);
+      return;
+    }
+    dirty.current = false;
+    await store.refresh();
+  }
+
   const filled = slots.filter(Boolean) as string[];
   const pool = eligible.filter((c) => !filled.includes(c.id));
   const nextFree = slots.indexOf(null);
@@ -228,10 +249,35 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
 
         {submitted ? (
           <section className="bg-gold-veil border border-gold rounded-lg p-4">
-            <h2 className="m-0 mb-1 font-display font-bold text-xl">Classement validé et scellé</h2>
+            <h2 className="m-0 mb-1 font-display font-bold text-xl">{canReopen ? "Classement validé" : "Classement validé et scellé"}</h2>
             <p className="m-0 text-sm text-gold-ink">
-              Validé {ranking?.submitted_at ? longDateTime(ranking.submitted_at) : ""}. Tes notes de carnet restent modifiables, elles ne regardent que toi.
+              Validé {ranking?.submitted_at ? longDateTime(ranking.submitted_at) : ""}.{" "}
+              {canReopen
+                ? "Tu peux encore le modifier tant que la phase 2 est ouverte et qu'aucun des derniers élèves n'est sorti."
+                : "Tes notes de carnet restent modifiables, elles ne regardent que toi."}
             </p>
+            {canReopen ? (
+              confirmReopen ? (
+                <div className="mt-3 flex flex-col gap-2">
+                  <p className="m-0 text-sm">
+                    Ton classement redevient un brouillon : <span className="font-semibold">pense à le revalider</span>, sinon tu ne marques pas les points de
+                    phase 2.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={doReopen} disabled={reopening} className="btn-primary">
+                      {reopening ? "Réouverture…" : "Oui, modifier"}
+                    </button>
+                    <button type="button" onClick={() => setConfirmReopen(false)} className="btn-muted">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmReopen(true)} className="btn-muted mt-3">
+                  Modifier mon classement
+                </button>
+              )
+            ) : null}
           </section>
         ) : null}
 
@@ -415,13 +461,15 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
       ) : null}
 
       <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} label="Valider mon classement" maxWidth={400}>
-        <h2 className="m-0 mb-1.5 font-display font-extrabold italic text-[21px]">C&apos;est irréversible</h2>
+        <h2 className="m-0 mb-1.5 font-display font-extrabold italic text-[21px]">{phase === 1 ? "C'est irréversible" : "Valider mon classement"}</h2>
         <p className="m-0 mb-3.5 text-[15px] leading-[1.5] [text-wrap:pretty]">
-          Une fois validé, ton classement est scellé jusqu&apos;à la fin de la saison. Tes notes de carnet restent modifiables.
+          {phase === 1
+            ? "Une fois validé, ton classement est scellé jusqu'à la fin de la saison. Tes notes de carnet restent modifiables."
+            : "Tu pourras encore le modifier tant que la phase 2 est ouverte et qu'aucun des derniers élèves n'est sorti. Ensuite, il est scellé."}
         </p>
         <div className="flex flex-col gap-2">
           <button type="button" onClick={doValidate} className="btn-primary min-h-12 text-base">
-            Valider définitivement
+            {phase === 1 ? "Valider définitivement" : "Valider"}
           </button>
           <button type="button" onClick={() => setConfirmOpen(false)} className="btn-muted">
             Revenir au brouillon

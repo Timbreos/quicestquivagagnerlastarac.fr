@@ -248,8 +248,31 @@ begin
     jsonb_build_object('contestant_id', cB, 'position', 3), jsonb_build_object('contestant_id', cA, 'position', 4)));
   reset role;
   update public.rankings set submitted_at = '2026-01-20' where id in (r1p2, r2p2);
+  -- Phase 2 ouverte, aucune sortie dans le dernier carré : on peut reprendre son classement.
+  perform pg_temp.assert_eq('phase 1 : reprise refusée',
+    pg_temp.denied_as(u1, format('select public.reopen_ranking(%L, 1)', sid)), true);
+  perform pg_temp.assert_eq('phase 1 toujours scellée', (select submitted_at is not null from public.rankings where id = r1), true);
+  perform pg_temp.assert_eq('phase 2 : reprise acceptée',
+    pg_temp.denied_as(u1, format('select public.reopen_ranking(%L, 2)', sid)), false);
+  perform pg_temp.assert_eq('phase 2 reprise : redevenu brouillon', (select submitted_at is null from public.rankings where id = r1p2), true);
+  perform pg_temp.assert_eq('phase 2 reprise : Uma intacte', (select submitted_at is not null from public.rankings where id = r2p2), true);
+  perform pg_temp.assert_eq('phase 2 reprise : brouillon modifiable',
+    pg_temp.denied_as(u1, format('select public.save_ranking_draft(%L, 2, %L::jsonb)', sid, jsonb_build_array(
+      jsonb_build_object('contestant_id', cB, 'position', 1), jsonb_build_object('contestant_id', cA, 'position', 2),
+      jsonb_build_object('contestant_id', cC, 'position', 3), jsonb_build_object('contestant_id', cD, 'position', 4)))), false);
+  perform pg_temp.assert_eq('phase 2 reprise : revalidation',
+    pg_temp.denied_as(u1, format('update public.rankings set submitted_at = now() where id = %L', r1p2)), false);
+  perform pg_temp.assert_eq('phase 2 revalidée', (select submitted_at is not null from public.rankings where id = r1p2), true);
+  -- Retour à l'ordre initial pour la suite du scénario
+  perform pg_temp.denied_as(u1, format('select public.reopen_ranking(%L, 2)', sid));
+  perform pg_temp.denied_as(u1, format('select public.save_ranking_draft(%L, 2, %L::jsonb)', sid, jsonb_build_array(
+      jsonb_build_object('contestant_id', cA, 'position', 1), jsonb_build_object('contestant_id', cB, 'position', 2),
+      jsonb_build_object('contestant_id', cC, 'position', 3), jsonb_build_object('contestant_id', cD, 'position', 4))));
+  update public.rankings set submitted_at = '2026-01-20' where id = r1p2;
   update public.seasons set p2_closes_at = '2026-01-21', p2_revealed_at = '2026-01-21' where id = sid;
   perform pg_temp.assert_eq('statut en_cours après révélation P2', (select status from public.seasons where id = sid), 'en_cours');
+  perform pg_temp.assert_eq('phase 2 fermée : reprise refusée',
+    pg_temp.denied_as(u1, format('select public.reopen_ranking(%L, 2)', sid)), true);
 
   -- Semaine 3 : nominés C, D (2 < 4, sous-ensemble strict) ; C sort 4e.
   -- P1 : Ulysse 4e = D nominé → 4 ; Uma 4e = C exact → 20.
@@ -259,6 +282,10 @@ begin
   update public.weeks set picks_closed_at = '2026-01-23' where id = w3;
   insert into public.eliminations (week_id, contestant_id, exit_place, announced_at) values (w3, cC, 4, '2026-01-24');
   perform pg_temp.assert_eq('S3 Ulysse = 31', (select total_points from public.leaderboard where season_id = sid and user_id = u1), 31);
+  update public.seasons set p2_closes_at = null where id = sid;
+  perform pg_temp.assert_eq('phase 2 entamée (sortie du dernier carré) : reprise refusée',
+    pg_temp.denied_as(u1, format('select public.reopen_ranking(%L, 2)', sid)), true);
+  update public.seasons set p2_closes_at = '2026-01-21' where id = sid;
   perform pg_temp.assert_eq('S3 Uma = 20', (select total_points from public.leaderboard where season_id = sid and user_id = u2), 20);
   perform pg_temp.assert_eq('S3 lignes de phase 2 présentes',
     (select count(*) from public.score_events where season_id = sid and phase = 2), 2::bigint);
