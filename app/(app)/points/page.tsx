@@ -88,7 +88,11 @@ export default function PointsPage() {
             <div className="flex items-baseline justify-between gap-2.5 mb-2.5">
               <div>
                 <h2 className="card-title text-base">Semaine {b.week.number}</h2>
-                {b.eliminations.length === 0 ? (
+                {b.week.kind === "repechage" ? (
+                  <p className="m-0 mt-0.5 text-[13px] text-ink-2">
+                    {b.rescued ? `Repêchage pour la tournée : ${contestants.get(b.rescued)?.full_name ?? "?"}` : "Repêchage pour la tournée · annonce à venir"}
+                  </p>
+                ) : b.eliminations.length === 0 ? (
                   <p className="m-0 mt-0.5 text-[13px] text-ink-2">{b.week.number === latestWeek ? "Prime à venir" : "Aucune élimination"}</p>
                 ) : (
                   b.eliminations.map((e) => (
@@ -99,8 +103,8 @@ export default function PointsPage() {
                   ))
                 )}
               </div>
-              <span className={`font-display font-extrabold text-lg whitespace-nowrap ${b.eliminations.length === 0 ? "text-ink-2" : b.total > 0 ? "text-ok" : "text-ko"}`}>
-                {b.eliminations.length === 0 ? "—" : `${signed(b.total)} pts`}
+              <span className={`font-display font-extrabold text-lg whitespace-nowrap ${b.eliminations.length === 0 && !b.rescued ? "text-ink-2" : b.total > 0 ? "text-ok" : "text-ko"}`}>
+                {b.eliminations.length === 0 && !b.rescued ? "—" : `${signed(b.total)} pts`}
               </span>
             </div>
             {b.lines.length ? (
@@ -117,6 +121,10 @@ export default function PointsPage() {
                   </li>
                 ))}
               </ul>
+            ) : b.week.kind === "repechage" ? (
+              <p className="m-0 text-sm text-ink-2">
+                {b.rescued ? "Pas de pronostic de repêchage posé." : "Pas d'élimination cette semaine. Les points du pronostic tombent à l'annonce du repêché."}
+              </p>
             ) : b.eliminations.length === 0 ? (
               <p className="m-0 text-sm text-ink-2">
                 {b.week.number === latestWeek ? "Les points tomberont à la sortie, en direct." : "Personne ne sort, personne ne marque. Le pronostic est reporté."}

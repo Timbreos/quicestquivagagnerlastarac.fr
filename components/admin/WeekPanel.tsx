@@ -26,10 +26,17 @@ export function WeekPanel() {
   const [elimId, setElimId] = useState("");
   const [unscored, setUnscored] = useState(false);
   const [abandon, setAbandon] = useState(false);
+  const [nextRepechage, setNextRepechage] = useState(false);
+  const [rescuedId, setRescuedId] = useState("");
   const contestants = new Map(store.contestants.map((c) => [c.id, c]));
   const weekElims = week ? store.eliminations.filter((e) => e.week_id === week.id) : [];
   const exitPlace = nextExitPlace(store.contestants, store.eliminations);
   const picksClosed = Boolean(week?.picks_closed_at);
+  const isRep = week?.kind === "repechage";
+  const rescued = isRep ? week?.rescued_contestant_id ?? null : null;
+  const eliminatedOut = store.contestants.filter((c) => store.eliminations.some((e) => e.contestant_id === c.id));
+  const candidatePool = isRep ? eliminatedOut : remaining;
+  const weekDone = isRep ? Boolean(rescued) : weekElims.length > 0;
 
   if (!season) return null;
   const sid = season.id;
@@ -40,9 +47,10 @@ export function WeekPanel() {
     await run(async () => {
       const r = await supabase()
         .from("weeks")
-        .insert({ season_id: sid, number: (week?.number ?? 0) + 1, prime_at: fromLocalInput(primeAt) });
+        .insert({ season_id: sid, number: (week?.number ?? 0) + 1, prime_at: fromLocalInput(primeAt), kind: nextRepechage ? "repechage" : "normal" });
       if (!r.error) {
         setPrimeAt("");
+        setNextRepechage(false);
         await store.refresh();
       }
       return r;
@@ -104,6 +112,18 @@ export function WeekPanel() {
     });
   }
 
+  async function announceRescued(cid: string | null) {
+    if (!week) return;
+    await run(async () => {
+      const r = await supabase().from("weeks").update({ rescued_contestant_id: cid }).eq("id", week.id);
+      if (!r.error) {
+        setRescuedId("");
+        await store.refresh();
+      }
+      return r;
+    });
+  }
+
   async function toggleScored(id: string, is_scored: boolean) {
     await run(async () => {
       const r = await supabase().from("eliminations").update({ is_scored }).eq("id", id);
@@ -130,7 +150,13 @@ export function WeekPanel() {
 
   return (
     <>
-      <Panel title={week ? `Semaine ${week.number}` : "Semaines"} sub={canPlay ? "Nominés dans la semaine, fermeture des pronostics, puis l'éliminé le soir du prime." : "Les semaines s'ouvrent après la révélation de la phase 1."}>
+      <Panel title={week ? `Semaine ${week.number}` : "Semaines"} sub={
+          !canPlay
+            ? "Les semaines s'ouvrent après la révélation de la phase 1."
+            : isRep
+              ? "Semaine de repêchage : pas de nominés ni d'éliminé. Candidats parmi les sortis, pronostics, puis le repêché pour la tournée."
+              : "Nominés dans la semaine, fermeture des pronostics, puis l'éliminé le soir du prime."
+        }>
         {error ? <ErrorBox message={error} /> : null}
         {week ? (
           <>
@@ -145,7 +171,7 @@ export function WeekPanel() {
             </div>
 
             <div>
-              <h3 className="m-0 mb-1.5 text-sm font-semibold">Nominés de la semaine</h3>
+              <h3 className="m-0 mb-1.5 text-sm font-semibold">{isRep ? "Candidats au repêchage (élèves déjà sortis)" : "Nominés de la semaine"}</h3>
               <div className="flex flex-col gap-2">
                 {nominees.map((id) => {
                   const c = contestants.get(id);
@@ -153,20 +179,20 @@ export function WeekPanel() {
                     <span key={id} className="flex items-center gap-2.5 bg-violet-veil border border-violet-line rounded-sm px-2.5 py-2">
                       <Pastille name={c?.full_name ?? "?"} photo={c?.photo_url} size={26} />
                       <span className="flex-1 text-sm font-medium">{c?.full_name}</span>
-                      <button type="button" disabled={busy || weekElims.length > 0} onClick={() => unnominate(id)} className="btn bg-surface text-ko border border-violet-line text-sm hover:bg-ko-veil">
+                      <button type="button" disabled={busy || weekDone} onClick={() => unnominate(id)} className="btn bg-surface text-ko border border-violet-line text-sm hover:bg-ko-veil">
                         Retirer
                       </button>
                     </span>
                   );
                 })}
-                {weekElims.length === 0 ? (
+                {!weekDone ? (
                   <div className="flex gap-2">
                     <label htmlFor="add-nominee" className="sr-only-label">
-                      Ajouter un nominé
+                      {isRep ? "Ajouter un candidat" : "Ajouter un nominé"}
                     </label>
                     <select id="add-nominee" value={addNominee} onChange={(e) => setAddNominee(e.target.value)} className="field flex-1">
-                      <option value="">Ajouter un nominé…</option>
-                      {remaining
+                      <option value="">{isRep ? "Ajouter un candidat…" : "Ajouter un nominé…"}</option>
+                      {candidatePool
                         .filter((c) => !nominees.includes(c.id))
                         .map((c) => (
                           <option key={c.id} value={c.id}>
@@ -186,12 +212,20 @@ export function WeekPanel() {
               <span className="flex-1 min-w-[200px]">
                 <span className="block text-sm font-semibold">Pronostics de la semaine</span>
                 <span className="block text-[13px] text-ink-2">
-                  {picksClosed ? `Fermés ${longDateTime(week.picks_closed_at!)}` : nominees.length ? "Ouverts : les joueurs désignent qui part." : "S'ouvrent avec la saisie des nominés."}
+                  {picksClosed
+                    ? `Fermés ${longDateTime(week.picks_closed_at!)}`
+                    : nominees.length
+                      ? isRep
+                        ? "Ouverts : les joueurs désignent qui sera repêché."
+                        : "Ouverts : les joueurs désignent qui part."
+                      : isRep
+                        ? "S'ouvrent avec la saisie des candidats."
+                        : "S'ouvrent avec la saisie des nominés."}
                 </span>
               </span>
               <span className={picksClosed ? "badge-ko" : "badge-violet"}>{picksClosed ? "fermés" : "ouverts"}</span>
               {picksClosed ? (
-                <button type="button" disabled={busy || weekElims.length > 0} onClick={() => setPicks(false)} className="btn-muted text-sm">
+                <button type="button" disabled={busy || weekDone} onClick={() => setPicks(false)} className="btn-muted text-sm">
                   Rouvrir
                 </button>
               ) : (
@@ -201,6 +235,47 @@ export function WeekPanel() {
               )}
             </div>
 
+            {isRep ? (
+              <div className="bg-page border border-line rounded-sm p-3 flex flex-col gap-2.5">
+                <h3 className="m-0 text-sm font-semibold">Annoncer le repêché</h3>
+                <p className="m-0 text-[13px] text-ink-2">
+                  Il fait la tournée mais ne revient pas dans le château : sa sortie et les places restent acquises. Seuls les pronostics de la semaine marquent.
+                </p>
+                {rescued ? (
+                  <div className="flex flex-wrap items-center gap-2 text-sm p-2 border border-line rounded-sm bg-surface">
+                    <span className="flex-1 font-medium">
+                      Repêché : {contestants.get(rescued)?.full_name ?? "?"}
+                      {week.rescued_at ? <span className="block text-xs text-ink-2">{longDateTime(week.rescued_at)}</span> : null}
+                    </span>
+                    <ConfirmButton label="Annuler l'annonce" confirmLabel="Confirmer l'annulation" onConfirm={() => announceRescued(null)} disabled={busy} />
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="rescued" className="label">
+                        Élève repêché
+                      </label>
+                      <select id="rescued" value={rescuedId} onChange={(e) => setRescuedId(e.target.value)} className="field">
+                        <option value="">Choisir…</option>
+                        {nominees.map((id) => (
+                          <option key={id} value={id}>
+                            {contestants.get(id)?.full_name ?? "?"}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <ConfirmButton
+                      label="Publier le repêché"
+                      confirmLabel={`Confirmer : ${contestants.get(rescuedId)?.full_name ?? "?"} est repêché·e`}
+                      onConfirm={() => announceRescued(rescuedId)}
+                      disabled={busy || !rescuedId || !picksClosed}
+                      className="btn-primary w-full min-h-12"
+                    />
+                    {!picksClosed ? <p className="m-0 text-xs text-ko">Ferme les pronostics avant de publier.</p> : null}
+                  </>
+                )}
+              </div>
+            ) : (
             <div className="bg-page border border-line rounded-sm p-3 flex flex-col gap-2.5">
               <h3 className="m-0 text-sm font-semibold">Saisir la sortie</h3>
               <div role="group" aria-label="Type de sortie" className="flex gap-1 bg-surface border border-line rounded-md p-1 self-start">
@@ -256,6 +331,7 @@ export function WeekPanel() {
               />
               {!picksClosed && !abandon ? <p className="m-0 text-xs text-ko">Ferme les pronostics avant de publier.</p> : null}
             </div>
+            )}
 
             {weekElims.length ? (
               <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
@@ -278,8 +354,12 @@ export function WeekPanel() {
               </label>
               <input id="new-prime" type="datetime-local" value={primeAt} onChange={(e) => setPrimeAt(e.target.value)} className="field" />
             </div>
+            <label className="flex items-center gap-2 text-sm min-h-12">
+              <input type="checkbox" checked={nextRepechage} onChange={(e) => setNextRepechage(e.target.checked)} className="w-5 h-5 accent-violet" />
+              Semaine de repêchage (pas d&apos;élimination)
+            </label>
             <button type="submit" disabled={busy} className="btn-secondary text-sm">
-              {week ? (weekElims.length ? "Ouvrir la semaine suivante" : "Semaine sans élimination → suivante") : "Créer la semaine 1"}
+              {week ? (weekDone ? "Ouvrir la semaine suivante" : isRep ? "Passer à la semaine suivante" : "Semaine sans élimination → suivante") : "Créer la semaine 1"}
             </button>
           </form>
         ) : null}

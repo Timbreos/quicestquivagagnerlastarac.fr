@@ -176,7 +176,7 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
   const nextFree = slots.indexOf(null);
   const validatedList = store.leaderboard;
   const firstPrime = store.weeks.find((w) => w.number === 1)?.prime_at ?? null;
-  const { nominees, canPick } = useWeeklyPick();
+  const { nominees, canPick, repechage } = useWeeklyPick();
 
   if (!season) return null;
 
@@ -403,8 +403,12 @@ export function VoteScreen({ phase }: { phase: 1 | 2 }) {
       <aside className="flex-[1_1_300px] min-w-0 max-w-[360px] flex flex-col gap-3.5">
         {nominees.length > 0 && canPick ? (
           <section className="card p-4">
-            <h2 className="card-title text-[15px] mb-1">Qui part ce soir ?</h2>
-            <p className="m-0 mb-3 text-[13px] text-ink-2">Un pronostic par semaine, changeable jusqu&apos;à la fermeture. Bonus s&apos;il sort.</p>
+            <h2 className="card-title text-[15px] mb-1">{repechage ? "Qui sera repêché ?" : "Qui part ce soir ?"}</h2>
+            <p className="m-0 mb-3 text-[13px] text-ink-2">
+              {repechage
+                ? "Pas d'élimination cette semaine : désigne l'ancien élève repêché pour la tournée. Bonus si c'est lui."
+                : "Un pronostic par semaine, changeable jusqu'à la fermeture. Bonus s'il sort."}
+            </p>
             <NomineeButtons />
           </section>
         ) : null}

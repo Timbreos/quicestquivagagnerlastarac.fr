@@ -12,10 +12,11 @@ export function useWeeklyPick() {
   const week = currentWeek(store.weeks);
   const nominees = nomineesOf(week, store.nominations);
   const closed = Boolean(week?.picks_closed_at);
-  const decided = Boolean(week && store.eliminations.some((e) => e.week_id === week.id));
+  const repechage = week?.kind === "repechage";
+  const decided = Boolean(week && (repechage ? week.rescued_contestant_id : store.eliminations.some((e) => e.week_id === week.id)));
   const mine = week ? store.picks.find((p) => p.week_id === week.id && p.user_id === store.profile?.id) ?? null : null;
   const hasP1 = store.myRankings.some((r) => r.phase === 1 && r.submitted_at);
-  return { week, nominees, closed, decided, mine, canPick: Boolean(week) && nominees.length > 0 && !closed && hasP1 };
+  return { week, repechage, nominees, closed, decided, mine, canPick: Boolean(week) && nominees.length > 0 && !closed && hasP1 };
 }
 
 /** Boutons de pronostic, un par nominé. Tap = poser ou changer. */
