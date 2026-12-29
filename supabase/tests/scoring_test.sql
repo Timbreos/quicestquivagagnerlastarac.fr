@@ -49,7 +49,7 @@ declare
   u4 uuid := '20000000-0000-4000-8000-000000000004'; -- connecté mais sans profil
   sid uuid;
   cA uuid; cB uuid; cC uuid; cD uuid; cE uuid; cF uuid;
-  w1 uuid; w2 uuid; w3 uuid; w4 uuid; w5 uuid;
+  w1 uuid; w2 uuid; w3 uuid; w4 uuid; w5 uuid; w6 uuid;
   r1 uuid; r2 uuid; r3 uuid; r1p2 uuid; r2p2 uuid;
   e_week2 uuid; e_week4 uuid;
   v int; vb bigint; vt text;
@@ -335,6 +335,36 @@ begin
   -- Changement de barème : recalcul immédiat
   update public.scoring_rules set points_exact = 100 where season_id = sid and phase = 1 and exit_place_min = 1;
   perform pg_temp.assert_eq('barème modifié : Ulysse = 226', (select total_points from public.leaderboard where season_id = sid and user_id = u1), 226);
+
+  -- Semaine de repêchage : candidats parmi les sortis, pronostic, annonce du repêché.
+  insert into public.weeks (season_id, number, kind) values (sid, 6, 'repechage') returning id into w6;
+  perform pg_temp.assert_eq('semaine normale : élève sorti non nominable',
+    pg_temp.denied_as(u1, format('insert into public.nominations (week_id, contestant_id) values (%L, %L)', w5, cE)), true);
+  insert into public.nominations (week_id, contestant_id) values (w6, cE), (w6, cF);
+  perform pg_temp.assert_eq('repêchage : aucune sortie saisissable',
+    pg_temp.denied_as(u1, format('insert into public.eliminations (week_id, contestant_id, exit_place) values (%L, %L, 1)', w6, cE)), true);
+  perform pg_temp.assert_eq('repêchage : type figé une fois les candidats saisis',
+    pg_temp.denied_as(u1, format('update public.weeks set kind = %L where id = %L', 'normal', w6)), true);
+  perform pg_temp.assert_eq('repêchage : pronostic d''Ulysse sur E',
+    pg_temp.denied_as(u1, format('insert into public.weekly_picks (week_id, user_id, contestant_id) values (%L, %L, %L)', w6, u1, cE)), false);
+  perform pg_temp.assert_eq('repêchage : pronostic d''Uma sur F',
+    pg_temp.denied_as(u2, format('insert into public.weekly_picks (week_id, user_id, contestant_id) values (%L, %L, %L)', w6, u2, cF)), false);
+  perform pg_temp.assert_eq('repêchage : annonce refusée pronostics ouverts',
+    pg_temp.denied_as(u1, format('update public.weeks set rescued_contestant_id = %L where id = %L', cE, w6)), true);
+  update public.weeks set picks_closed_at = now() where id = w6;
+  perform pg_temp.assert_eq('repêchage : repêché hors candidats refusé',
+    pg_temp.denied_as(u1, format('update public.weeks set rescued_contestant_id = %L where id = %L', cB, w6)), true);
+  perform pg_temp.assert_eq('repêchage : annonce de E',
+    pg_temp.denied_as(u1, format('update public.weeks set rescued_contestant_id = %L where id = %L', cE, w6)), false);
+  perform pg_temp.assert_eq('repêchage : horodaté', (select rescued_at is not null from public.weeks where id = w6), true);
+  perform pg_temp.assert_eq('repêchage : Ulysse = 231', (select total_points from public.leaderboard where season_id = sid and user_id = u1), 231);
+  perform pg_temp.assert_eq('repêchage : Uma = 55', (select total_points from public.leaderboard where season_id = sid and user_id = u2), 55);
+  perform pg_temp.assert_eq('repêchage : la sortie de E reste acquise',
+    (select count(*) from public.eliminations where contestant_id = cE), 1::bigint);
+  perform pg_temp.assert_eq('repêchage : vu par Uma',
+    pg_temp.count_as(u2, format('select 1 from public.score_events where week_id = %L and source = %L', w6, 'repechage')), 2::bigint);
+  update public.weeks set rescued_contestant_id = null where id = w6;
+  perform pg_temp.assert_eq('repêchage annulé : Ulysse = 226', (select total_points from public.leaderboard where season_id = sid and user_id = u1), 226);
 
   -- Chat : suppression douce par l'auteur seul, pas de réécriture
   perform set_config('request.jwt.claims', json_build_object('sub', u2, 'role', 'authenticated')::text, true);

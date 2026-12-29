@@ -13,7 +13,7 @@ import { firstName, longDateTime, timeUntil } from "@/lib/format";
  */
 export function BandeauEtat() {
   const store = useSeason();
-  const { week, nominees, closed, decided, mine, canPick } = useWeeklyPick();
+  const { week, repechage, nominees, closed, decided, mine, canPick } = useWeeklyPick();
   const season = store.season;
   if (!season) return null;
 
@@ -80,8 +80,12 @@ export function BandeauEtat() {
     const eyebrow = `Semaine ${week.number}${primeIn ? ` · prime dans ${primeIn}` : week.prime_at ? ` · prime ${longDateTime(week.prime_at)}` : ""}`;
     if (canPick && !mine) {
       return (
-        <Dark eyebrow={eyebrow} title={`Nominés : ${names}`}>
-          <p className="m-0 mb-3 text-sm text-violet-line">Qui part ce soir ? Ton pronostic de la semaine n&apos;est pas posé. Un tap suffit.</p>
+        <Dark eyebrow={eyebrow} title={repechage ? `Repêchage : ${names}` : `Nominés : ${names}`}>
+          <p className="m-0 mb-3 text-sm text-violet-line">
+            {repechage
+              ? "Pas d'élimination cette semaine. Qui sera repêché pour la tournée ? Ton pronostic n'est pas posé. Un tap suffit."
+              : "Qui part ce soir ? Ton pronostic de la semaine n'est pas posé. Un tap suffit."}
+          </p>
           <NomineeButtons onDark />
         </Dark>
       );
@@ -91,7 +95,9 @@ export function BandeauEtat() {
       return (
         <section className="bg-gold-veil border border-gold rounded-lg p-4">
           <p className="m-0 mb-1 eyebrow text-gold-ink">{eyebrow}</p>
-          <h2 className="m-0 mb-1 font-display font-bold text-xl">Ton pronostic : {pickName}</h2>
+          <h2 className="m-0 mb-1 font-display font-bold text-xl">
+            {repechage ? "Ton repêché pour la tournée" : "Ton pronostic"} : {pickName}
+          </h2>
           <p className="m-0 text-sm text-gold-ink">
             {closed ? "Les pronostics sont fermés. Rendez-vous au prime." : "Tu peux encore changer d'avis jusqu'à la fermeture."}
           </p>
@@ -107,8 +113,10 @@ export function BandeauEtat() {
       return (
         <section className="bg-violet-veil border border-violet-line rounded-lg p-4">
           <p className="m-0 mb-1 eyebrow text-violet-dark">{eyebrow}</p>
-          <h2 className="m-0 font-display font-bold text-xl">Nominés : {names}</h2>
-          <p className="m-0 mt-1 text-sm text-violet-dark">Pronostics fermés. Le classement bascule en direct à l&apos;annonce.</p>
+          <h2 className="m-0 font-display font-bold text-xl">{repechage ? "Repêchage" : "Nominés"} : {names}</h2>
+          <p className="m-0 mt-1 text-sm text-violet-dark">
+            {repechage ? "Pronostics fermés. Les points tombent à l'annonce du repêché." : "Pronostics fermés. Le classement bascule en direct à l'annonce."}
+          </p>
         </section>
       );
     }

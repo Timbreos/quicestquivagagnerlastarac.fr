@@ -48,12 +48,16 @@ export default function ReglesPage() {
       a: "Personne ne marque. Le pronostic est simplement reporté.",
     },
     {
+      q: "Une semaine de repêchage pour la tournée ?",
+      a: `Pas de nominés ni d'éliminé : les candidats sont des élèves déjà sortis, et tu désignes celui qui sera repêché pour la tournée. Si c'est lui, ${bonus} points, comme un pronostic. Il ne revient pas dans le château : sa sortie et les places restent acquises.`,
+    },
+    {
       q: "La phase 2 ?",
       a: `Quand il ne reste que ${t} élèves, tu reclasses ces ${t}-là. Cette phase rapporte moitié moins et s'ajoute à ta phase 1, qui continue de marquer sur ses places. Elle compte dès la sortie n°${t}. Tant que la phase 2 est ouverte et qu'aucun de ces ${t} n'est sorti, tu peux reprendre ton classement validé pour le modifier, puis le revalider.`,
     },
     {
       q: "Abandon, exclusion, repêchage ?",
-      a: "Un abandon consomme une place de sortie : celui qui l'avait placé à cette place marque ses points de place exacte. En revanche, pas de points « dans les nominés » (le vote n'a pas tranché), et le pronostic de la semaine est neutralisé, sauf pour qui avait désigné l'élève qui abandonne. L'organisateur peut aussi passer une sortie « hors scoring ». Un repêchage supprime la sortie : tout est recalculé.",
+      a: "Un abandon consomme une place de sortie : celui qui l'avait placé à cette place marque ses points de place exacte. En revanche, pas de points « dans les nominés » (le vote n'a pas tranché), et le pronostic de la semaine est neutralisé, sauf pour qui avait désigné l'élève qui abandonne. L'organisateur peut aussi passer une sortie « hors scoring ». Un retour dans l'aventure supprime la sortie : tout est recalculé.",
     },
     {
       q: "Mes notes sont-elles publiques ?",

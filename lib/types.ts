@@ -5,7 +5,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type SeasonStatus = "preparation" | "vote_p1" | "p1_revelee" | "en_cours" | "vote_p2" | "terminee";
 export type Outcome = "exact" | "nominated" | "miss" | "pick_hit" | "pick_miss";
-export type ScoreSource = "ranking" | "pick";
+export type ScoreSource = "ranking" | "pick" | "repechage";
+export type WeekKind = "normal" | "repechage";
 
 export type Profile = {
   id: string;
@@ -47,6 +48,10 @@ export type Week = {
   prime_at: string | null;
   picks_closed_at: string | null;
   created_at: string;
+  /** Semaine de repêchage : candidats parmi les sortis, pas de sortie. */
+  kind: WeekKind;
+  rescued_contestant_id: string | null;
+  rescued_at: string | null;
 };
 
 export type Nomination = { week_id: string; contestant_id: string; created_at: string };
@@ -148,11 +153,12 @@ export type ScoreEvent = {
   season_id: string;
   week_id: string;
   week_number: number;
-  elimination_id: string;
+  /** Nul pour un pronostic de repêchage. */
+  elimination_id: string | null;
   user_id: string;
   phase: number;
   source: ScoreSource;
-  exit_place: number;
+  exit_place: number | null;
   eliminated_contestant_id: string;
   placed_contestant_id: string;
   is_scored: boolean;
